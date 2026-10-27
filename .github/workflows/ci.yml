@@ -4,6 +4,9 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://locasync:locasync@localhost:5432/locasync
+      TEST_REDIS_URL: redis://localhost:6379/0
     services:
       postgres:
         image: postgres:16
