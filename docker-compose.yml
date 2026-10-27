@@ -1,0 +1,28 @@
+x-app: &app
+  build: .
+  env_file: .env
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_started }
+
+services:
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+  worker:
+    <<: *app
+    command: ["rq", "worker", "--url", "redis://redis:6379/0"]
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: locasync
+      POSTGRES_PASSWORD: locasync
+      POSTGRES_DB: locasync
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "locasync"]
+      interval: 2s
+      retries: 15
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
