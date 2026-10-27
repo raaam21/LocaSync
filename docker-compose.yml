@@ -25,4 +25,3 @@ services:
       retries: 15
   redis:
     image: redis:7
-    ports: ["6379:6379"]
