@@ -1,0 +1,34 @@
+# Copy to .github/workflows/translations.yml in your app's repo.
+# Secrets: LOCASYNC_URL (e.g. https://locasync.example.com), LOCASYNC_API_KEY.
+name: Sync translations
+on:
+  push:
+    branches: [main]
+    paths: ["locales/en.json"]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      URL: ${{ secrets.LOCASYNC_URL }}/projects/my-app
+      AUTH: "X-API-Key: ${{ secrets.LOCASYNC_API_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start sync
+        run: |
+          JOB=$(curl -sf -X POST "$URL/sync" -H "$AUTH" -H "Content-Type: application/json" \
+                --data-binary @locales/en.json | jq -r .id)
+          echo "JOB=$JOB" >> "$GITHUB_ENV"
+      - name: Wait for it
+        run: |
+          for i in $(seq 1 90); do
+            STATUS=$(curl -sf "${{ secrets.LOCASYNC_URL }}/jobs/$JOB" -H "$AUTH" | jq -r .status)
+            echo "job $JOB: $STATUS"
+            case "$STATUS" in
+              succeeded) exit 0 ;;
+              partial) echo "::warning::some keys failed; see LocaSync"; exit 0 ;;
+              failed) exit 1 ;;
+            esac
+            sleep 10
+          done
+          exit 1

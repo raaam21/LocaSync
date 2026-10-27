@@ -1,0 +1,14 @@
+{
+  "nav": { "home": "Home", "settings": "Settings", "signOut": "Sign out" },
+  "home": {
+    "greeting": "Welcome back, {name}!",
+    "unread": "{count, plural, one {You have # unread message} other {You have # unread messages}}",
+    "invite": "<0>Invite a teammate</0> to collaborate"
+  },
+  "billing": {
+    "trialEnds": "Your trial ends in {{ days }} days",
+    "plan": "{tier, select, free {Free plan} pro {Pro plan} other {Custom plan}}",
+    "charged": "You were charged %s on %s"
+  },
+  "onboarding": { "steps": ["Create a project", "Upload en.json", "Download translations"] }
+}

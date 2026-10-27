@@ -136,3 +136,21 @@ def test_repair_prompt_includes_specific_error():
     item = Item("Hi {name}", previous="Salut", errors=["missing `{name}`"])
     user = build_messages({"k": item}, "fr", Brief("en"))[1]["content"]
     assert "missing `{name}`" in user and "Salut" in user
+
+
+def test_export_matches_source_shape_with_fallback(client, db, project, monkeypatch):
+    fake = FakeTranslator(bad_attempts={"steps.[0]": 2})  # stays untranslated
+    monkeypatch.setattr(tasks, "get_translator", lambda: fake)
+    run_sync(client, db, {"steps": ["Step {n}", "Done"], "home": {"title": "Hi"}})
+
+    r = client.get("/projects/demo/locales/fr.json")
+    # [0] failed twice and had no earlier text -> source text, list stays length 2
+    assert r.json() == {"steps": ["Step {n}", "[fr] Done"], "home": {"title": "[fr] Hi"}}
+    assert client.get("/projects/demo/locales/en.json").json()["steps"][0] == "Step {n}"
+    assert client.get("/projects/demo/locales/xx.json").status_code == 404
+
+    etag = r.headers["etag"]
+    assert (
+        client.get("/projects/demo/locales/fr.json", headers={"If-None-Match": etag}).status_code
+        == 304
+    )
