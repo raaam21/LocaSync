@@ -100,3 +100,39 @@ def test_lock_release_only_deletes_own_token():
         assert acquired
         redis.set(lock_key(7), "someone-else")  # our lock expired and was re-taken
     assert redis.get(lock_key(7)) == b"someone-else"
+
+
+def test_invalid_translation_is_repaired(client, db, project, monkeypatch):
+    fake = FakeTranslator(bad_attempts={"home.title": 1})  # first attempt drops {name}
+    monkeypatch.setattr(tasks, "get_translator", lambda: fake)
+    job = run_sync(client, db, EN)
+    assert job.status == "succeeded"
+    assert job.stats["locales"]["fr"]["repaired"] == 1
+    assert ("fr", ["home.title"]) in fake.calls  # the repair call carried only the bad item
+
+
+def test_unrepairable_translation_fails_then_retry_fixes_it(client, db, project, monkeypatch):
+    fake = FakeTranslator(bad_attempts={"home.title": 2})  # both attempts drop {name}
+    monkeypatch.setattr(tasks, "get_translator", lambda: fake)
+    job = run_sync(client, db, EN)
+    assert job.status == "partial"
+    failed = client.get("/projects/demo/keys?status=failed&locale=fr").json()
+    assert [k["path"] for k in failed] == ["home.title"]
+    assert failed[0]["errors"]["fr"] == "missing `{name}`"
+
+    r = client.post("/projects/demo/retry-failed")
+    assert r.status_code == 202
+    fake.calls.clear()
+    tasks.run_job(r.json()["id"])  # third attempt per locale succeeds
+    assert sorted(fake.calls) == [("de", ["home.title"]), ("fr", ["home.title"])]
+    assert client.get(f"/jobs/{r.json()['id']}").json()["status"] == "succeeded"
+    assert client.get("/projects/demo/keys?status=failed").json() == []
+
+
+def test_repair_prompt_includes_specific_error():
+    from app.llm.base import Brief, Item
+    from app.llm.prompts import build_messages
+
+    item = Item("Hi {name}", previous="Salut", errors=["missing `{name}`"])
+    user = build_messages({"k": item}, "fr", Brief("en"))[1]["content"]
+    assert "missing `{name}`" in user and "Salut" in user

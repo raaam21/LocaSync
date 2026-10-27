@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.core.batching import batches
 from app.core.diff import diff, source_hash
+from app.core.validate import validate
 from app.db import SessionLocal
 from app.llm.base import Brief, Item, Translator, get_translator
 from app.models import Job, Key, Project, Translation, status_for
@@ -83,23 +84,55 @@ def translate_locale(
 ) -> dict:
     started, stats = time.monotonic(), Counter()
     for batch in batches({p: k.source_text for p, k in keys.items()}):
-        items = {p: Item(keys[p].source_text, keys[p].context) for p in batch}
-        try:
-            out, tokens = translator.translate(items, locale, brief)
-            error = "no translation returned"
-        except Exception as e:  # one bad batch shouldn't sink the locale
-            out, tokens, error = {}, 0, f"provider error: {type(e).__name__}: {e}"
-        stats["tokens"] += tokens
+        done, errors = _translate_batch(
+            {p: Item(keys[p].source_text, keys[p].context) for p in batch},
+            locale,
+            brief,
+            translator,
+            stats,
+        )
+        rows = [_row(keys[p], locale, t, None, translator.model) for p, t in done.items()]
+        rows += [_row(keys[p], locale, None, e, translator.model) for p, e in errors.items()]
+        stats["translated"] += len(done)
+        stats["failed"] += len(errors)
         stats["batches"] += 1
-        rows = []
-        for path in batch:
-            text = out.get(path)
-            stats["translated" if text else "failed"] += 1
-            rows.append(_row(keys[path], locale, text, None if text else error, translator.model))
         _upsert(rows)
-    stats = {"translated": 0, "failed": 0, **stats}
+    stats = {"translated": 0, "failed": 0, "repaired": 0, **stats}
     stats["seconds"] = round(time.monotonic() - started, 2)
     return stats
+
+
+def _translate_batch(
+    items: dict[str, Item], locale: str, brief: Brief, translator: Translator, stats: Counter
+) -> tuple[dict[str, str], dict[str, str]]:
+    """First attempt + one repair round for translations that fail validation.
+    Returns ({path: text}, {path: error})."""
+    done: dict[str, str] = {}
+    errors: dict[str, str] = {}
+    pending = items
+    for attempt in range(2):
+        try:
+            out, tokens = translator.translate(pending, locale, brief)
+            missing = "no translation returned"
+        except Exception as e:  # one bad batch shouldn't sink the locale
+            out, tokens, missing = {}, 0, f"provider error: {type(e).__name__}: {e}"
+        stats["tokens"] += tokens
+        repair = {}
+        for path, item in pending.items():
+            text = out.get(path)
+            problems = validate(item.text, text) if text is not None else [missing]
+            if not problems:
+                done[path] = text
+                errors.pop(path, None)
+                stats["repaired"] += attempt
+                continue
+            errors[path] = "; ".join(problems)
+            if text is not None:  # resend with the specific complaint
+                repair[path] = Item(item.text, item.context, previous=text, errors=problems)
+        pending = repair
+        if not pending:
+            break
+    return done, errors
 
 
 def _row(key: Key, locale: str, text: str | None, error: str | None, model: str) -> dict:
