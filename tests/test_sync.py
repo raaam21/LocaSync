@@ -1,7 +1,9 @@
 import pytest
+from fastapi.testclient import TestClient
 
 from app.core.flatten import flatten
 from app.llm.fake import FakeTranslator
+from app.main import app
 from app.models import Job, Key
 from app.worker import tasks
 from app.worker.lock import lock_key, project_lock, redis
@@ -154,3 +156,17 @@ def test_export_matches_source_shape_with_fallback(client, db, project, monkeypa
         client.get("/projects/demo/locales/fr.json", headers={"If-None-Match": etag}).status_code
         == 304
     )
+
+
+def test_ui_pages(client, db, project, fake):
+    job = run_sync(client, db, EN)
+    assert client.get("/ui/").status_code == 401  # needs Basic auth, not the API header
+    ui = TestClient(app)
+    ui.auth = ("", "test-key")
+    assert "demo" in ui.get("/ui/").text
+    page = ui.get("/ui/projects/demo?status=ok&locale=fr").text
+    assert "[fr] Welcome {name}" in page
+    status = ui.get(f"/ui/jobs/{job.id}?partial=1").text
+    assert "succeeded" in status and "hx-trigger" not in status  # finished jobs stop polling
+    r = ui.post("/ui/projects/demo/retry")
+    assert r.headers["HX-Redirect"].startswith("/ui/jobs/")

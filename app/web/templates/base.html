@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LocaSync{% endblock %}</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    :root { --fg:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --bg:#fff; --ok:#1f9d55; --stale:#d69e2e; --failed:#e53e3e; --missing:#a0aec0; }
+    @media (prefers-color-scheme: dark) { :root { --fg:#f5f5f7; --muted:#a1a1a6; --line:#3a3a3c; --bg:#1c1c1e; } }
+    body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 1100px; margin: 0 auto; padding: 16px; }
+    a { color: inherit; } h1 a { text-decoration: none; }
+    table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .muted { color: var(--muted); } code { font-size: 13px; word-break: break-all; }
+    .chip { display:inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; color:#fff; }
+    .ok{background:var(--ok)} .stale{background:var(--stale)} .failed{background:var(--failed)} .missing{background:var(--missing)}
+    .running,.queued{background:#3182ce} .succeeded{background:var(--ok)} .partial{background:var(--stale)}
+    .bar { display:flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); min-width: 160px; }
+    .bar span { display:block; }
+    button { font: inherit; padding: 4px 12px; cursor: pointer; }
+    .scroll { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1><a href="/ui/">LocaSync</a></h1>
+  {% block content %}{% endblock %}
+</body>
+</html>

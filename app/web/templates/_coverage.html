@@ -1,0 +1,4 @@
+{% set total = project.total_keys or 1 %}
+<div class="bar" title="{{ c.ok }} ok · {{ c.stale }} stale · {{ c.failed }} failed · {{ c.missing }} missing">
+  {% for s in ["ok", "stale", "failed", "missing"] %}<span class="{{ s }}" style="width: {{ 100 * c[s] / total }}%"></span>{% endfor %}
+</div>

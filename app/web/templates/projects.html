@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="scroll"><table>
+  <tr><th>Project</th><th>Keys</th><th>Coverage</th></tr>
+  {% for project in projects %}
+  <tr>
+    <td><a href="/ui/projects/{{ project.slug }}">{{ project.slug }}</a></td>
+    <td>{{ project.total_keys }}</td>
+    <td>{% for loc, c in project.coverage.items() %}
+      <div style="display:flex; gap:8px; align-items:center"><code style="width:3em">{{ loc }}</code>{% include "_coverage.html" %}
+        <span class="muted">{{ ((100 * c.ok / project.total_keys) if project.total_keys else 0) | round | int }}%</span></div>
+    {% endfor %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3" class="muted">No projects yet. Create one with <code>POST /projects</code>.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

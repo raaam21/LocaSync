@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ project.slug }} · LocaSync{% endblock %}
+{% block content %}
+<h2>{{ project.slug }} <span class="muted">{{ project.source_locale }} → {{ project.target_locales | join(", ") }}</span></h2>
+
+<p>
+  Show:
+  <a href="?">all</a> ·
+  {% for s in ["failed", "stale", "missing"] %}<a href="?status={{ s }}">{{ s }}</a> · {% endfor %}
+  {% if status %}<span class="muted">filtered: {{ status }}{% if locale %} in {{ locale }}{% endif %}</span>{% endif %}
+  <button hx-post="/ui/projects/{{ project.slug }}/retry" style="float:right">Retry failed</button>
+</p>
+
+{% if jobs %}<p class="muted">Recent jobs:
+  {% for j in jobs %}<a href="/ui/jobs/{{ j.id }}">#{{ j.id }}</a> <span class="chip {{ j.status }}">{{ j.status }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+</p>{% endif %}
+
+<div class="scroll"><table>
+  <tr><th>Key</th><th>Source</th>{% for loc in project.target_locales %}<th>{{ loc }}</th>{% endfor %}</tr>
+  {% for k in keys %}
+  <tr>
+    <td><code>{{ k.path }}</code>{% if k.context %}<div class="muted">{{ k.context }}</div>{% endif %}</td>
+    <td>{{ k.source_text }}</td>
+    {% for loc in project.target_locales %}
+    <td>
+      <a class="chip {{ k.status[loc] }}" href="?status={{ k.status[loc] }}&locale={{ loc }}">{{ k.status[loc] }}</a>
+      <div>{{ k.translations.get(loc) or "" }}</div>
+      {% if k.errors.get(loc) %}<div class="muted">⚠ {{ k.errors[loc] }}</div>{% endif %}
+    </td>
+    {% endfor %}
+  </tr>
+  {% else %}
+  <tr><td colspan="9" class="muted">Nothing here.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

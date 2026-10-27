@@ -1,0 +1,14 @@
+<div {% if not done %}hx-get="/ui/jobs/{{ job.id }}?partial=1" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <p><span class="chip {{ job.status }}">{{ job.status }}</span>
+    {% if job.stats.seconds is defined %}<span class="muted">in {{ job.stats.seconds }}s</span>{% endif %}</p>
+  {% if job.error %}<p>⚠ {{ job.error }}</p>{% endif %}
+  {% if job.stats.get("keys") %}<p>Keys: {{ job.stats["keys"].new }} new · {{ job.stats["keys"].changed }} changed · {{ job.stats["keys"].removed }} removed</p>{% endif %}
+  {% if job.stats.locales %}
+  <div class="scroll"><table>
+    <tr><th>Locale</th><th>Translated</th><th>Repaired</th><th>Failed</th><th>Batches</th><th>Tokens</th><th>Seconds</th></tr>
+    {% for loc, s in job.stats.locales.items() %}
+    <tr><td>{{ loc }}</td><td>{{ s.translated }}</td><td>{{ s.repaired }}</td><td>{{ s.failed }}</td><td>{{ s.batches or 0 }}</td><td>{{ s.tokens or 0 }}</td><td>{{ s.seconds }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+</div>
