@@ -4,7 +4,7 @@ Personal, interview-showcase rebuild of an internal work tool (`internal-ai/djan
 Core idea: en.json in → changed keys translated by an LLM → `<locale>.json` out.
 Target: ~1.5–2k lines of Python, clean and tested, with design decisions you can defend. Present it as a personal rebuild inspired by the work tool.
 
-**Status:** plan approved, no code yet. Next step: M0.
+**Status:** M0–M7 implemented (GCS upload and demo GIF skipped).
 
 ## Lessons from v1 (the original's flaws, each fixed below)
 - Whole LLM job ran synchronously inside one HTTP request (gunicorn timeout 1200 s), wrapped in one DB transaction → a failure rolled back everything.
