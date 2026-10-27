@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -52,8 +52,20 @@ class Translation(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
+ACTIVE_JOB = ("queued", "running")
+
+
 class Job(Base):
     __tablename__ = "jobs"
+    # At most one queued/running job per project: dedupe enforced by the DB, not app code.
+    __table_args__ = (
+        Index(
+            "one_active_job_per_project",
+            "project_id",
+            unique=True,
+            postgresql_where="status IN ('queued', 'running')",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))

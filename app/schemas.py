@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -44,3 +45,15 @@ class KeyOut(BaseModel):
 
 class KeyPatch(BaseModel):
     context: str
+
+
+class JobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str
+    status: str
+    stats: dict
+    error: str | None
+    created_at: datetime
+    finished_at: datetime | None
